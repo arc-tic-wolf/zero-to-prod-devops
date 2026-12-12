@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: devops-task-config
+  namespace: devops-task
+data:
+  PORT: "8080"
+  LOG_LEVEL: "INFO"
+  ENVIRONMENT: "kubernetes-local"
+  SERVICE_NAME: "devops-task-api"
