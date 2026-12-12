@@ -92,11 +92,12 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Scan image with Trivy (fail on CRITICAL)
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          image-ref: zero-to-prod-devops:pr-${{ github.sha }}
-          format: table
-          exit-code: "1"
-          ignore-unfixed: false
-          vuln-type: os,library
-          severity: CRITICAL
+        run: |
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:0.58.1 image \
+            --format table \
+            --exit-code 1 \
+            --vuln-type os,library \
+            --severity CRITICAL \
+            zero-to-prod-devops:pr-${{ github.sha }}

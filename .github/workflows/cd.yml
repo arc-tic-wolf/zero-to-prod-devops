@@ -96,11 +96,13 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Generate CycloneDX SBOM artifact
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          image-ref: ${{ env.GHCR_IMAGE }}:sha-${{ steps.meta.outputs.short_sha }}
-          format: cyclonedx
-          output: sbom.cdx.json
+        run: |
+          docker run --rm \
+            -v "${{ github.workspace }}:/workspace" \
+            aquasec/trivy:0.58.1 image \
+            --format cyclonedx \
+            --output /workspace/sbom.cdx.json \
+            ${{ env.GHCR_IMAGE }}:sha-${{ steps.meta.outputs.short_sha }}
 
       - name: Upload SBOM artifact
         uses: actions/upload-artifact@v4
