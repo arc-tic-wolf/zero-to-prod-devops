@@ -1,0 +1,68 @@
+// Grafana Alloy configuration: discover Docker containers, parse JSON app logs
+// with low-cardinality labels and ship to Loki.
+
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+}
+
+discovery.relabel "containers" {
+  targets = discovery.docker.containers.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "compose_service"
+  }
+}
+
+loki.source.docker "default" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.containers.output
+  forward_to = [loki.process.parse_app_json.receiver]
+}
+
+loki.process "parse_app_json" {
+  // Extract fields from the FastAPI app's structured JSON logs.
+  // Keep label cardinality strictly low: promote only bounded fields (level, service, environment)
+  // to Loki index labels; keep high-cardinality fields (path, status_code, duration_ms, error)
+  // as structured metadata / JSON body fields filterable at query time via LogQL `| json`.
+  stage.json {
+    expressions = {
+      level       = "level",
+      service     = "service",
+      environment = "environment",
+      path        = "path",
+      status_code = "status_code",
+      method      = "method",
+    }
+  }
+
+  stage.labels {
+    values = {
+      level       = "",
+      service     = "",
+      environment = "",
+    }
+  }
+
+  stage.structured_metadata {
+    values = {
+      path        = "",
+      status_code = "",
+      method      = "",
+    }
+  }
+
+  forward_to = [loki.write.local_loki.receiver]
+}
+
+loki.write "local_loki" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
