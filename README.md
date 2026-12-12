@@ -51,7 +51,7 @@ flowchart LR
 ├── monitoring/                    # Prometheus, Alert rules, Loki, Grafana Alloy and provisioned Grafana dashboards
 ├── scripts/                       # system_health.sh + cron and systemd timer units
 ├── docs/screenshots/              # Captured Grafana dashboard screenshots
-├── Dockerfile                     # Multi-stage Alpine build (64.7 MB), pinned base, non-root, HEALTHCHECK, OCI labels
+├── Dockerfile                     # Multi-stage Alpine build (75 MB), pinned base, non-root, HEALTHCHECK, OCI labels
 ├── docker-compose.yml             # Local app service on port 8080
 └── docker-compose.monitoring.yml  # 6-component observability stack
 ```
@@ -82,7 +82,7 @@ curl http://localhost:8080/
 curl http://localhost:8080/health
 curl http://localhost:8080/metrics
 ```
-- **Final Docker image size:** `64.7 MB` (`zero-to-prod-devops:1.0.0`, multi-stage `python:3.12.8-alpine3.21`)
+- **Final Docker image size:** `75 MB` (`zero-to-prod-devops:1.0.0`, multi-stage `python:3.12.8-alpine3.21` with Alpine security patches)
 - **Runtime user:** `uid=10001(appuser)` with `read_only: true` root filesystem
 
 ### 3. Run the App + Full 6-Component Observability Stack
@@ -270,7 +270,7 @@ kubectl -n devops-task exec deploy/devops-task-api -- sh -c "touch /ro-test"
 
 ## Design Decisions & Trade-Offs
 
-- **Alpine vs Distroless (`python:3.12.8-alpine3.21`):** Alpine yields a lean **64.7 MB** multi-stage image while retaining Python stdlib `urllib.request` for a zero-extra-package `HEALTHCHECK` and simpler live debugging if needed. Distroless (`gcr.io/distroless/python3`) removes `/bin/sh` entirely for a slightly smaller attack surface, at the cost of requiring a sidecar/probe binary for container health checks.
+- **Alpine vs Distroless (`python:3.12.8-alpine3.21`):** Alpine yields a lean **75 MB** multi-stage image (including `apk upgrade --no-cache` security patches yielding 0 CRITICAL CVEs in Trivy) while retaining Python stdlib `urllib.request` for a zero-extra-package `HEALTHCHECK` and simpler live debugging if needed. Distroless (`gcr.io/distroless/python3`) removes `/bin/sh` entirely for a slightly smaller attack surface, at the cost of requiring a sidecar/probe binary for container health checks.
 - **EC2 vs ECS vs EKS:** A single EC2 instance managed by Terraform + SSM fits the Free Tier cost constraint and demonstrates Linux/Docker/IAM fundamentals. For production scaling without cluster-ops overhead, **AWS ECS Fargate** is the simplest step up; **EKS** makes sense once an organization runs many microservices needing Kubernetes ecosystem tooling (service mesh, Karpenter, ArgoCD).
 - **Immutable Tagging Strategy:** Every push to `main` tags images with both the git commit SHA (`sha-<7chars>`) and a semantic version (`1.0.0`). Relying on `:latest` breaks reproducibility and makes automated rollbacks ambiguous.
 - **Low-Cardinality Loki Labels:** Grafana Alloy promotes only bounded fields (`level`, `service`, `environment`, `container`, `compose_service`) to Loki index labels. High-cardinality fields (`path`, `status_code`, `method`, `duration_ms`, `client_ip`) are stored as Loki 3.x **structured metadata** and JSON log body fields—preventing index stream explosion while remaining fast to filter in LogQL.
