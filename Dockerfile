@@ -30,8 +30,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Create non-root user and group
-RUN addgroup -S -g 10001 appgroup \
+# Create non-root user and group and apply Alpine security patches
+RUN apk upgrade --no-cache \
+    && addgroup -S -g 10001 appgroup \
     && adduser -S -u 10001 -G appgroup -h /app -s /sbin/nologin appuser
 
 # Copy only installed runtime packages and application code
