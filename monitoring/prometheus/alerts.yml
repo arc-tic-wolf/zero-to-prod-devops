@@ -1,0 +1,75 @@
+groups:
+  - name: application_alerts
+    rules:
+      - alert: AppInstanceDown
+        expr: up{job="devops-task-app"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: devops-task-api
+        annotations:
+          summary: "Application instance is down"
+          description: "Prometheus cannot scrape {{ $labels.instance }} (job={{ $labels.job }}) for more than 1 minute."
+
+      - alert: HighErrorRate
+        expr: |
+          (
+            sum(rate(http_errors_total[5m]))
+            /
+            clamp_min(sum(rate(http_requests_total[5m])), 0.001)
+          ) > 0.05
+          and sum(rate(http_requests_total[5m])) > 0.05
+        for: 2m
+        labels:
+          severity: warning
+          service: devops-task-api
+        annotations:
+          summary: "High HTTP error rate (> 5%)"
+          description: "Error rate is {{ $value | humanizePercentage }} over the last 5 minutes."
+
+      - alert: HighRequestLatencyP95
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(http_request_duration_seconds_bucket[5m]))
+          ) > 0.5
+        for: 3m
+        labels:
+          severity: warning
+          service: devops-task-api
+        annotations:
+          summary: "High p95 request latency (> 500ms)"
+          description: "95th percentile HTTP latency has exceeded 500ms for 3 minutes (current: {{ $value | humanizeDuration }})."
+
+  - name: infrastructure_alerts
+    rules:
+      - alert: HostDiskUsageHigh
+        expr: |
+          (
+            1 - (
+              node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|proc|sysfs"}
+              /
+              node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|proc|sysfs"}
+            )
+          ) > 0.80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Host disk usage above 80% on {{ $labels.mountpoint }}"
+          description: "Filesystem {{ $labels.mountpoint }} is {{ $value | humanizePercentage }} full for more than 5 minutes."
+
+      - alert: ContainerMemoryNearLimit
+        expr: |
+          (
+            container_memory_working_set_bytes{name!=""}
+            /
+            container_spec_memory_limit_bytes{name!=""}
+          ) > 0.85
+          and container_spec_memory_limit_bytes{name!=""} > 0
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Container {{ $labels.name }} memory usage near configured limit"
+          description: "Container {{ $labels.name }} is using {{ $value | humanizePercentage }} of its configured memory limit for 3 minutes."
