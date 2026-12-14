@@ -1,0 +1,5 @@
+# Copy to backend.hcl (do not commit account-specific bucket names if private)
+# and initialize with: terraform init -backend-config=backend.hcl
+bucket = "zero-to-prod-devops-tfstate-<your-aws-account-id>"
+key    = "staging/terraform.tfstate"
+region = "us-east-1"

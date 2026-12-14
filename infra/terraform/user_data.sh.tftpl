@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Install Docker on Amazon Linux 2023
+dnf update -y -q
+dnf install -y -q docker
+systemctl enable --now docker
+usermod -aG docker ec2-user || true
+
+# Authenticate with Amazon ECR if pulling from an ECR registry
+if [[ "${container_image}" == *".amazonaws.com/"* ]]; then
+  aws ecr get-login-password --region "${aws_region}" \
+    | docker login --username AWS --password-stdin "${ecr_registry}"
+fi
+
+# Pull and start the application container with CloudWatch Logs shipping
+docker pull "${container_image}" || true
+docker rm -f devops-task-app || true
+
+docker run -d \
+  --name devops-task-app \
+  --restart unless-stopped \
+  --read-only \
+  --tmpfs /tmp \
+  --memory="256m" \
+  --cpus="0.5" \
+  -p "${app_port}:8080" \
+  -e PORT=8080 \
+  -e ENVIRONMENT="${environment}" \
+  -e LOG_LEVEL="${log_level}" \
+  -e APP_VERSION="${app_version}" \
+  --log-driver=awslogs \
+  --log-opt awslogs-region="${aws_region}" \
+  --log-opt awslogs-group="${log_group_name}" \
+  --log-opt awslogs-create-group=false \
+  "${container_image}" || true
