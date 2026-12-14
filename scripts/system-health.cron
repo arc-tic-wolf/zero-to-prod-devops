@@ -1,0 +1,7 @@
+# Run system_health.sh every 5 minutes via /etc/cron.d/system-health
+# (Includes the required 'root' username field for /etc/cron.d/ files;
+# omit 'root' if adding to a personal crontab via `crontab -e`.)
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
+
+*/5 * * * * root /usr/local/bin/system_health.sh --cpu 80 --mem 85 --disk 80 --log-file /var/log/system_health.log >/dev/null 2>&1
